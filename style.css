@@ -177,3 +177,9 @@ dialog[open]{animation:enter .22s var(--ease)}dialog::backdrop{background:#070a0
 #links::-webkit-scrollbar{display:block;width:4px}
 #links::-webkit-scrollbar-thumb{background:#30363c}
 @media(max-height:480px){#category .groupHead{height:54px}.groupHead small,.constellation{display:none}.head{padding-top:3px}.title{padding-top:1px;padding-bottom:8px}.title h2{font-size:18px}.tab{padding-bottom:6px}.tools{height:40px}}
+
+#localButton{margin-bottom:2px}
+.localOption{padding:12px 0 2px}
+#rememberPack{accent-color:var(--mint)}
+.editable{font-size:11px;font-weight:700;border:1px solid #3a514d;border-radius:6px;padding:5px;color:var(--mint)}
+@media(max-height:550px){#side footer{padding:0}#progress{display:none}#brand{margin:8px 12px;font-size:16px}}

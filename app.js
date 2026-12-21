@@ -81,10 +81,11 @@ function graph(){
  return `<svg class="constellation" aria-hidden="true" viewBox="0 0 154 100"><defs><pattern id="dots" patternUnits="userSpaceOnUse" width="11" height="11"><circle cx="2" cy="2" r=".8" fill="#597974" opacity=".43"/></pattern><radialGradient id="glow"><stop stop-color="#3aca9b" stop-opacity=".2"/><stop offset="1" stop-color="#3aca9b" stop-opacity="0"/></radialGradient></defs><path fill="url(#dots)" d="M0 0h154v100H0z"/><ellipse cx="90" cy="50" rx="74" ry="54" fill="url(#glow)"/><g fill="none" stroke="#416159" stroke-width="1.2">${lines.map(([i,j])=>`<path d="M${pts[i]}L${pts[j]}"/>`).join('')}<path d="M12 59 51 80 44 33 81 54 101 19 142 36" stroke="#488570"/><path class="route" d="M12 59 51 80 44 33 81 54 101 19 142 36" stroke="var(--mint)" stroke-width="2"/></g>${pts.map(([x,y],i)=>`<g class="vertex" style="animation-delay:${-i*.59}s"><circle cx="${x}" cy="${y}" r="8" fill="#5de2b8" opacity=".12"/><circle cx="${x}" cy="${y}" r="4" fill="${[1,3,6].includes(i)?'#75ebc4':'#19352c'}" stroke="#66deba" stroke-width="1.6"/></g>`).join('')}</svg>`;
 }
 const norm=x=>x.toLowerCase().replaceAll('ё','е').replace(/дейкстр[аыуюе]/g,'дейкстр').replace(/хэш/g,'хеш').replace(/байес[ау]/g,'байес').replace(/[^\p{L}\p{N}+.]+/gu,' ').trim();
-const index=library.map(x=>({
+const indexEntry=x=>({
  x,head:norm([x.title,key(x),x.number||'',x.g==='cpp'?'плюсы с++ плюсы си плюс плюс':x.g==='lect'?'алгоритмы и структуры данных':x.g==='math'?'млидм дискретная математика':''].join(' ')),
  tags:norm([x.summary,...x.tags||[],...x.points||[],...x.sections?.map(z=>z[1])||[]].join(' ')),body:x.text.map(norm)
-}));
+});
+const index=library.map(indexEntry);
 function lookup(){
  const words=norm(query).split(' ').filter(Boolean);
  if(!words.length)return [];
@@ -108,7 +109,7 @@ function drawList(intro=false){
  $('category').innerHTML=`<div class="groupHead"><div><h1 class="${name.length>15?'long':''}">${name}</h1><small>${info}</small></div>${graph()}</div>${!query&&base.length>1?filters:''}`;
  $('files').innerHTML=results.map(({x,page,note},i)=>{
   const meta=query||['all','recent','fav','notes'].includes(g)?key(x):x.ext.toUpperCase();
-  let second=meta+' &nbsp;·&nbsp; '+(note?'в заметках':page?'стр. '+page:!x.pages?size(x):pageText(x));
+  let second=(x.device?'Локально · ':'')+meta+' &nbsp;·&nbsp; '+(note?'в заметках':page?'стр. '+page:!x.pages?size(x):pageText(x));
   if(!query&&s.pages[x.id]>1&&!isDone(x))second+=' &nbsp;·&nbsp; стр. '+s.pages[x.id];
   return `<div class="item ${d===x?'active':''} ${intro&&i<14?'enter':''}" style="animation-delay:${i*21}ms" data-item="${x.id}"><button data-a="select" data-id="${x.id}" class="row"><span class="badge ${isDone(x)?'done':''}">${isDone(x)?icon('done',20):numbered(x)?x.number:icon('file')}</span><span class="details"><b>${isDone(x)&&numbered(x)?x.number+' · ':''}${esc(x.title)}</b><small>${second}</small></span></button>${star(x)}</div>`
  }).join('')||`<div class="empty">${icon(query?'search':groups[g][1],30)}<b>${query?'Ничего не найдено':filter!=='any'?'Нет материалов с этим статусом':g==='notes'?'Заметок пока нет':g==='fav'?'Здесь появится избранное':'Здесь пока пусто'}</b>${query?'Попробуй «DFS», «Байес» или «RAII»':g==='fav'?'Нажми на звезду рядом с названием.':g==='notes'?'Открой материал и выбери вкладку «Заметки».':''}<button class="alt" data-a="home">К лекциям АиСД</button></div>`;
@@ -133,19 +134,19 @@ function summary(){
 function pdf(){
  return `<div class="tools">
  <div>${ic('toc','list','Содержание')}<span class="line"></span>${ic('prev','left','Предыдущая страница','',pg===1?'disabled':'')}<label class="pager"><input id="pageNo" inputmode="numeric" value="${pg}" aria-label="Номер страницы"><span>/</span> ${d.pages}</label>${ic('next','right','Следующая страница','',pg===d.pages?'disabled':'')}</div>
- <div>${ic('minus','minus','Уменьшить','',zoom<=60?'disabled':'')}<button class="zoom" data-a="reset" title="По ширине">${zoom}%</button>${ic('plus','plus','Увеличить','',zoom>=240?'disabled':'')}<span class="line"></span>${ic('night','moon','Ночной режим страницы',s.night?'on':'')}<a class="ic" title="Открыть исходный PDF" aria-label="Открыть исходный PDF" href="${d.path}#page=${pg}" target="_blank" rel="noopener">${icon('open')}</a></div>
+ <div>${ic('minus','minus','Уменьшить','',zoom<=60?'disabled':'')}<button class="zoom" data-a="reset" title="По ширине">${zoom}%</button>${ic('plus','plus','Увеличить','',zoom>=240?'disabled':'')}<span class="line"></span>${ic('night','moon','Ночной режим страницы',s.night?'on':'')}<a class="ic" title="Открыть PDF" aria-label="Открыть PDF" href="${d.path}#page=${pg}" target="_blank" rel="noopener">${icon('open')}</a></div>
  </div>`
 }
 function fileView(){
  if(d.ext==='jpg')return `<img style="width:100%" alt="${esc(d.title)}" src="${d.path}">`
- return `<div class="empty">${icon('file',42)}<b>${d.ext.toUpperCase()} · ${size(d)}</b>Открой файл в соответствующей программе.${download(true)}</div>`
+ return `<div class="empty">${icon('file',42)}<b>${d.ext.toUpperCase()} · ${size(d)}</b>Открой файл в соответствующей программе.${download(true)}${d.device&&d.links?.length?'<button class="alt" data-a="related" data-id="'+d.links[0]+'">Посмотреть PDF</button>':''}</div>`
 }
 function download(big=false){
- return `<a class="${big?'alt':'ic'}" download="${esc(d.title.replace(/[\\/:*?"<>|]/g,'_'))}.${d.ext}" title="Скачать оригинал · ${size(d)}" aria-label="Скачать оригинал" href="${d.path}">${icon('download')}${big?'Скачать':''}</a>`
+ return `<a class="${big?'alt':'ic'}" download="${esc(d.title.replace(/[\\/:*?"<>|]/g,'_'))}.${d.ext}" title="Скачать файл · ${size(d)}" aria-label="Скачать файл" href="${d.path}">${icon('download')}${big?'Скачать':''}</a>`
 }
 function paper(){
  let end=pg===d.pages,after=d.g==='lect'?course[+d.id.slice(1)]:null;
- return `<button class="paper ${zoom>100?'large':''} ${s.night?'night':''}" style="width:${zoom}%" data-a="zoom" title="Изменить масштаб"><img draggable="false" src="pages/${d.id}-${pg}.webp" alt="${esc(d.title)}, стр. ${pg}"></button><div class="tail between"><small>Страница ${pg} из ${d.pages}</small>${end?(after?`<button class="alt" data-a="related" data-id="${after.id}">Лекция ${after.number} ${icon('right')}</button>`:'<button class="alt" data-a="goto" data-id="1">В начало</button>'):`<button class="alt" data-a="next">Дальше ${icon('right')}</button>`}</div>`
+ return `<button class="paper ${zoom>100?'large':''} ${s.night?'night':''}" style="width:${zoom}%" data-a="zoom" title="Изменить масштаб"><img draggable="false" src="${d.localImage||'pages/'+d.id+'-'+pg+'.webp'}" alt="${esc(d.title)}, стр. ${pg}"></button><div class="tail between"><small>Страница ${pg} из ${d.pages}</small>${end?(after?`<button class="alt" data-a="related" data-id="${after.id}">Лекция ${after.number} ${icon('right')}</button>`:'<button class="alt" data-a="goto" data-id="1">В начало</button>'):`<button class="alt" data-a="next">Дальше ${icon('right')}</button>`}</div>`
 }
 function reader(animate=true){
  stopDemo();
@@ -156,7 +157,7 @@ function reader(animate=true){
  const tabs=[['pdf',d.pages?'Конспект':'Файл','book'],...(d.summary?[['summary','Кратко','bulb']]:[]),['notes','Заметки','note']];
  r.innerHTML=`<div class="head">
  <div class="pair crumb">${ic('back','left','Назад к списку','back')}${icon(groups[d.g][1],17)}<span>${key(d)}</span></div>
- <div class="pair">${star(d)}${download()}${ic('focus',mode?'collapse':'expand',mode?'Вернуть список':'Режим чтения','expand')}</div></div>
+ <div class="pair">${d.editable?'<a class="editable" title="Скачать файл с устройства" href="'+d.editable.url+'" download="'+d.id+'.'+d.editable.ext+'">'+d.editable.ext.toUpperCase()+'</a>':''}${star(d)}${download()}${ic('focus',mode?'collapse':'expand',mode?'Вернуть список':'Режим чтения','expand')}</div></div>
  <div class="title between"><h2 class="${animate?'enter':''}">${esc(d.title)}</h2><button data-a="done" class="complete ${done?'on':''}" aria-pressed="${done}" title="${done?'Снять отметку':'Отметить как пройденное'}">${icon(done?'done':'check',16)}<span>${done?'Пройдено':'Отметить'}</span></button></div>
  <div class="tabs">${tabs.map(([t,title,n])=>`<button data-a="tab" data-id="${t}" class="tab ${tab===t?'active':''}">${icon(n,16)}${title}${t==='notes'&&s.notes[d.id]?.trim()?'<sup></sup>':''}</button>`).join('')}</div>
  ${tab==='pdf'&&d.pages?pdf():''}
