@@ -33,22 +33,24 @@ function icon(n,w=18){return `<svg aria-hidden="true" width="${w}" height="${w}"
 function ic(a,n,label,cl='',attr=''){return `<button data-a="${a}" title="${label}" aria-label="${label}" class="ic ${cl}" ${attr}>${icon(n)}</button>`}
 const groups={
  all:['Все материалы','all'],fav:['Избранное','star'],recent:['Недавние','clock'],notes:['Мои заметки','note'],
+ a1:['АиСД · Лекции','graph','#68e7c0'],m1:['МЛиДМ · Лекции','math','#e6a7f2'],seminar1:['МЛиДМ · Семинары','note','#f1be7e'],prep1:['МЛиДМ · К контрольной','book','#95b5fa'],
  lect:['Лекции АиСД','graph','#68e7c0'],alg:['Доп. алгоритмы','book','#ae97ff'],cpp:['C++','code','#76afff'],math:['Дискретка','math','#e6a7f2'],reports:['Матанализ','calc','#f4b779'],physics:['Физика','bolt','#f6d16b'],drawing:['Инж. графика','cube','#ff9e89'],it:['Основы IT','code','#9bd9ff'],incl:['Основы инклюзива','book','#a8be92'],hw:['Домашки по ДМ','file','#bda6ef'],project:['Проект по физике','folder','#83d4c9'],practice:['Учебная практика','folder','#dab181']
 };
 const byId=Object.fromEntries(library.map(d=>[d.id,d]));
 const subset=g=>library.filter(d=>d.g===g);
-const course=subset('lect'),mobile=matchMedia('(max-width:790px)');
+const mobile=matchMedia('(max-width:790px)');
 const storageKey='zheski.v1.'+location.pathname;
 let saved={},noSave=false;
 try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{noSave=true}
-const s={stars:[],done:[],recent:[],pages:{},notes:{},night:false,...saved};
+const s={answers:{},scores:{},stars:[],done:[],recent:[],pages:{},notes:{},night:false,...saved};
 const valid=x=>Object.hasOwn(byId,x);
 let d=byId[s.last]||library[0],g=d.g,pg=s.pages[d.id]||1,tab='pdf',filter='any',zoom=100,query='',results=[],toastTimer,mode=false;
+let semesterView=semester(d);
 const docTitle='жески сайт со всем';
-const key=d=>d.g==='lect'?'АиСД · Лекция '+d.number:groups[d.g][0];
-const pageText=d=>d.pages?d.pages+' стр.':d.ext.toUpperCase();
+const key=d=>d.g==='lect'||d.g==='a1'?'АиСД · Лекция '+d.number:d.g==='m1'?'МЛиДМ · '+(d.id==='m15'?'Тема ':'Лекция ')+d.number:d.g==='seminar1'?'МЛиДМ · Семинар '+d.number:d.sem?'МЛиДМ · 1 семестр':groups[d.g][0];
+const pageText=d=>d.chapters?d.pages+' разд.':d.pages?d.pages+' стр.':d.ext.toUpperCase();
 const size=d=>d.size<1048576?Math.ceil(d.size/1024)+' КБ':(d.size/1048576).toFixed(1)+' МБ';
-const numbered=d=>d.g==='lect'||d.g==='cpp';
+const numbered=d=>!!d.number;
 const isDone=x=>s.done.includes(x.id);
 function flash(t){clearTimeout(toastTimer);$('toast').textContent=t;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2300)}
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(s));noSave=false}catch{noSave=true;flash('Браузер не сохранил данные. Они доступны до перезагрузки.')}}
@@ -61,10 +63,13 @@ function items(c){
  return subset(c);
 }
 function nav(){
+ semesterNav();
  let h='';
  for(const [id,[name,n,color]] of Object.entries(groups)){
   const count=items(id).length;
   if(!count&&color)continue;
+  if(color&&g!=='tests'&&(firstGroups.includes(id)?1:2)!==semesterView)continue;
+  if(id==='a1')h+='<div class="label">1 семестр</div>';
   if(id==='lect')h+='<div class="label">2 семестр</div>';
   if(id==='hw')h+='<div class="label">Дополнительно</div>';
   h+=`<button data-a="category" data-id="${id}" class="nav ${!query&&g===id?'active':''}" style="--col:${color||'var(--sub)'}">${icon(n,18)}<span>${name}</span><small>${count||''}</small></button>`
@@ -72,17 +77,18 @@ function nav(){
  $('links').innerHTML=h;progress();
 }
 function progress(){
+ const course=subset(semesterView===1?'a1':'lect');
  const n=course.filter(isDone).length,p=n/course.length*100;
- $('progress').innerHTML=`<button class="progress" data-a="studied" title="Просмотренные лекции"><span class="ring"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" stroke="#30383e" stroke-width="3.4" fill="none"/><circle cx="20" cy="20" r="17" fill="none" stroke="var(--mint)" stroke-linecap="round" stroke-width="3.4" pathLength="100" stroke-dasharray="${p} 100" opacity="${+!!p}"/></svg>${Math.round(p)}%</span><span><b>Прогресс по АиСД</b><small>Пройдено ${n} из ${course.length} лекций</small></span></button>`;
+ $('progress').innerHTML=`<button class="progress" data-a="studied" title="Просмотренные лекции"><span class="ring"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" stroke="#30383e" stroke-width="3.4" fill="none"/><circle cx="20" cy="20" r="17" fill="none" stroke="var(--mint)" stroke-linecap="round" stroke-width="3.4" pathLength="100" stroke-dasharray="${p} 100" opacity="${+!!p}"/></svg>${Math.round(p)}%</span><span><b>АиСД · ${semesterView} семестр</b><small>Пройдено ${n} из ${course.length} лекций</small></span></button>`;
 }
 function graph(){
  const pts=[[12,59],[44,33],[51,80],[81,54],[101,19],[119,76],[142,36]];
  const lines=[[0,1],[1,4],[2,3],[2,5],[3,5],[3,6],[4,5],[5,6],[1,2]];
  return `<svg class="constellation" aria-hidden="true" viewBox="0 0 154 100"><defs><pattern id="dots" patternUnits="userSpaceOnUse" width="11" height="11"><circle cx="2" cy="2" r=".8" fill="#597974" opacity=".43"/></pattern><radialGradient id="glow"><stop stop-color="#3aca9b" stop-opacity=".2"/><stop offset="1" stop-color="#3aca9b" stop-opacity="0"/></radialGradient></defs><path fill="url(#dots)" d="M0 0h154v100H0z"/><ellipse cx="90" cy="50" rx="74" ry="54" fill="url(#glow)"/><g fill="none" stroke="#416159" stroke-width="1.2">${lines.map(([i,j])=>`<path d="M${pts[i]}L${pts[j]}"/>`).join('')}<path d="M12 59 51 80 44 33 81 54 101 19 142 36" stroke="#488570"/><path class="route" d="M12 59 51 80 44 33 81 54 101 19 142 36" stroke="var(--mint)" stroke-width="2"/></g>${pts.map(([x,y],i)=>`<g class="vertex" style="animation-delay:${-i*.59}s"><circle cx="${x}" cy="${y}" r="8" fill="#5de2b8" opacity=".12"/><circle cx="${x}" cy="${y}" r="4" fill="${[1,3,6].includes(i)?'#75ebc4':'#19352c'}" stroke="#66deba" stroke-width="1.6"/></g>`).join('')}</svg>`;
 }
-const norm=x=>x.toLowerCase().replaceAll('ё','е').replace(/дейкстр[аыуюе]/g,'дейкстр').replace(/хэш/g,'хеш').replace(/байес[ау]/g,'байес').replace(/[^\p{L}\p{N}+.]+/gu,' ').trim();
+const norm=x=>x.toLowerCase().replaceAll('ё','е').replace(/дейкстр[аыуюе]/g,'дейкстр').replace(/хэш/g,'хеш').replace(/(^|[^а-яё])авл(?=$|[^а-яё])/g,'$1avl').replace(/байес[ау]/g,'байес').replace(/[^\p{L}\p{N}+.]+/gu,' ').trim();
 const indexEntry=x=>({
- x,head:norm([x.title,key(x),x.number||'',x.g==='cpp'?'плюсы с++ плюсы си плюс плюс':x.g==='lect'?'алгоритмы и структуры данных':x.g==='math'?'млидм дискретная математика':''].join(' ')),
+ x,head:norm([x.title,key(x),semester(x)+' семестр',x.number||'',x.g==='cpp'?'плюсы с++ плюсы си плюс плюс':x.g==='lect'||x.g==='a1'?'алгоритмы и структуры данных':x.g==='math'||x.g==='m1'?'млидм дискретная математика':''].join(' ')),
  tags:norm([x.summary,...x.tags||[],...x.points||[],...x.sections?.map(z=>z[1])||[]].join(' ')),body:x.text.map(norm)
 });
 const index=library.map(indexEntry);
@@ -95,22 +101,24 @@ function lookup(){
   const note=norm(s.notes[x.id]||'');
   const page=body.findIndex(t=>has(t)) + 1 || x.sections?.find(([_,label])=>has(norm(label)))?.[0] || 0;
   let score=has(head)?6:has(tags)?4:page?3:has(note)?2:has(head+' '+tags+' '+body.join(' ')+' '+note)?1:0;
-  if(score)matches.push({x,page,score:score+(x.g==='lect'?2.5:0),note:has(note)&&score===2})
+  if(score)matches.push({x,page,score:score+(['lect','a1','m1'].includes(x.g)?1.5:0),note:has(note)&&score===2})
  }
  return matches.sort((a,b)=>b.score-a.score)
 }
 function star(x){const on=s.stars.includes(x.id);return ic('star','star',on?'Убрать из избранного':'В избранное','star '+(on?'on':''),`data-id="${x.id}" aria-pressed="${on}"`)}
 function drawList(intro=false){
+ if(g==='tests'){quizList();return}
  let base=items(g);
  results=query?lookup():base.filter(x=>filter==='any'||(filter==='done'?isDone(x):!isDone(x))).map(x=>({x}));
  const name=query?'Результаты поиска':groups[g][0];
- let info=query?'Найдено материалов · '+results.length:g==='lect'?'15 лекций · 57 страниц':g==='alg'?'14 дополнительных конспектов':g==='reports'?'15 рукописных лекций':'Материалов · '+base.length;
+ let info=query?'Найдено материалов · '+results.length:g==='a1'?'13 лекций · 23 билета':g==='m1'?'14 лекций · 1 разбор по шпаргалке':g==='lect'?'15 лекций · 57 страниц':g==='alg'?'14 дополнительных конспектов':g==='reports'?'15 рукописных лекций':'Материалов · '+base.length;
  const filters=`<div class="filter">${[['any','Все'],['new','Не пройдено'],['done','Пройдено']].map(([k,t])=>`<button class="${filter===k?'active':''}" data-a="filter" data-id="${k}">${t}</button>`).join('')}</div>`;
- $('category').innerHTML=`<div class="groupHead"><div><h1 class="${name.length>15?'long':''}">${name}</h1><small>${info}</small></div>${graph()}</div>${!query&&base.length>1?filters:''}`;
+ $('category').innerHTML=`<div class="groupHead"><div><h1 class="${name.length>15?'long':''}">${name}${!query?'<button class="pickGroup" data-a="menu" aria-label="Выбрать предмет">'+icon('right',20)+'</button>':''}</h1><small>${info}</small></div>${graph()}</div>${!query&&base.length>1?filters:''}`;
  $('files').innerHTML=results.map(({x,page,note},i)=>{
-  const meta=query||['all','recent','fav','notes'].includes(g)?key(x):x.ext.toUpperCase();
-  let second=(x.device?'Локально · ':'')+meta+' &nbsp;·&nbsp; '+(note?'в заметках':page?'стр. '+page:!x.pages?size(x):pageText(x));
-  if(!query&&s.pages[x.id]>1&&!isDone(x))second+=' &nbsp;·&nbsp; стр. '+s.pages[x.id];
+  const meta=query||['all','recent','fav','notes'].includes(g)?key(x):x.chapters?'Конспект':x.ext.toUpperCase();
+  let second=(x.device?'Локально · ':'')+meta+' &nbsp;·&nbsp; '+(note?'в заметках':page?unit(x)+page:!x.pages?size(x):pageText(x));
+  if(!query&&s.pages[x.id]>1&&!isDone(x))second+=' &nbsp;·&nbsp; '+unit(x)+s.pages[x.id];
+  else if(!query&&questions[x.id])second+=' &nbsp;·&nbsp; <span class="quizCount">'+icon('bolt',11)+questions[x.id].length+'</span>';
   return `<div class="item ${d===x?'active':''} ${intro&&i<14?'enter':''}" style="animation-delay:${i*21}ms" data-item="${x.id}"><button data-a="select" data-id="${x.id}" class="row"><span class="badge ${isDone(x)?'done':''}">${isDone(x)?icon('done',20):numbered(x)?x.number:icon('file')}</span><span class="details"><b>${isDone(x)&&numbered(x)?x.number+' · ':''}${esc(x.title)}</b><small>${second}</small></span></button>${star(x)}</div>`
  }).join('')||`<div class="empty">${icon(query?'search':groups[g][1],30)}<b>${query?'Ничего не найдено':filter!=='any'?'Нет материалов с этим статусом':g==='notes'?'Заметок пока нет':g==='fav'?'Здесь появится избранное':'Здесь пока пусто'}</b>${query?'Попробуй «DFS», «Байес» или «RAII»':g==='fav'?'Нажми на звезду рядом с названием.':g==='notes'?'Открой материал и выбери вкладку «Заметки».':''}<button class="alt" data-a="home">К лекциям АиСД</button></div>`;
 }
@@ -119,13 +127,14 @@ function scrollActive(){
  if(el){const a=el.getBoundingClientRect(),b=list.getBoundingClientRect();if(a.y<b.y)list.scrollTop+=a.y-b.y-8;else if(a.bottom>b.bottom)list.scrollTop+=a.bottom-b.bottom+15}
 }
 function toc(){
- return (d.sections?.length?d.sections:Array.from({length:d.pages},(_,i)=>[i+1,'Страница '+(i+1)])).map(([n,t])=>`<button class="tocline ${n===pg?'on':''}" data-a="goto" data-id="${n}"><span>${esc(t)}</span><small>стр. ${n}</small></button>`).join('')
+ return (d.sections?.length?d.sections:Array.from({length:d.pages},(_,i)=>[i+1,'Страница '+(i+1)])).map(([n,t])=>`<button class="tocline ${n===pg?'on':''}" data-a="goto" data-id="${n}"><span>${esc(t)}</span><small>${unit(d)}${n}</small></button>`).join('')
 }
 function summary(){
  const related=d.links.map(id=>byId[id]);
  return `<div class="reading"><p>${esc(d.summary)}</p>${d.g==="lect"?demoUI():""}
  ${d.errata?`<div class="note">${esc(d.errata)}</div>`:''}
  ${d.points?.length?'<h3>Главное</h3>'+d.points.map((t,i)=>`<div class="point"><span>0${i+1}</span>${esc(t)}</div>`).join(''):''}
+ ${examNotes()}
  ${d.quiz?`<h3>Проверь себя</h3><details><summary>${esc(d.quiz[0])}</summary><div>${esc(d.quiz[1])}</div></details>`:''}
  ${d.sections?.length?'<h3>В конспекте</h3>'+toc():''}
  ${related.length?'<h3>По этой теме</h3>'+related.map(x=>`<button class="choice" data-a="related" data-id="${x.id}"><span><small>${key(x)}</small>${esc(x.title)}</span>${icon('right')}</button>`).join(''):''}
@@ -133,8 +142,8 @@ function summary(){
 }
 function pdf(){
  return `<div class="tools">
- <div>${ic('toc','list','Содержание')}<span class="line"></span>${ic('prev','left','Предыдущая страница','',pg===1?'disabled':'')}<label class="pager"><input id="pageNo" inputmode="numeric" value="${pg}" aria-label="Номер страницы"><span>/</span> ${d.pages}</label>${ic('next','right','Следующая страница','',pg===d.pages?'disabled':'')}</div>
- <div>${ic('minus','minus','Уменьшить','',zoom<=60?'disabled':'')}<button class="zoom" data-a="reset" title="По ширине">${zoom}%</button>${ic('plus','plus','Увеличить','',zoom>=240?'disabled':'')}<span class="line"></span>${ic('night','moon','Ночной режим страницы',s.night?'on':'')}<a class="ic" title="Открыть PDF" aria-label="Открыть PDF" href="${d.path}#page=${pg}" target="_blank" rel="noopener">${icon('open')}</a></div>
+ <div>${ic('toc','list','Содержание')}<span class="line"></span>${ic('prev','left',d.chapters?'Предыдущий раздел':'Предыдущая страница','',pg===1?'disabled':'')}<label class="pager"><input id="pageNo" inputmode="numeric" value="${pg}" aria-label="${d.chapters?'Номер раздела':'Номер страницы'}"><span>/</span> ${d.pages}</label>${ic('next','right',d.chapters?'Следующий раздел':'Следующая страница','',pg===d.pages?'disabled':'')}</div>
+ <div>${ic('minus','minus','Уменьшить','',zoom<=60?'disabled':'')}<button class="zoom" data-a="reset" title="По ширине">${zoom}%</button>${ic('plus','plus','Увеличить','',zoom>=240?'disabled':'')}<span class="line"></span>${ic('night','moon','Ночной режим страницы',s.night?'on':'')}<a class="ic" title="Открыть PDF" aria-label="Открыть PDF" href="${d.path}#page=${d.pdfPages?.[pg-1]||pg}" target="_blank" rel="noopener">${icon('open')}</a></div>
  </div>`
 }
 function fileView(){
@@ -145,23 +154,25 @@ function download(big=false){
  return `<a class="${big?'alt':'ic'}" download="${esc(d.title.replace(/[\\/:*?"<>|]/g,'_'))}.${d.ext}" title="Скачать файл · ${size(d)}" aria-label="Скачать файл" href="${d.path}">${icon('download')}${big?'Скачать':''}</a>`
 }
 function paper(){
- let end=pg===d.pages,after=d.g==='lect'?course[+d.id.slice(1)]:null;
- return `<button class="paper ${zoom>100?'large':''} ${s.night?'night':''}" style="width:${zoom}%" data-a="zoom" title="Изменить масштаб"><img draggable="false" src="${d.localImage||'pages/'+d.id+'-'+pg+'.webp'}" alt="${esc(d.title)}, стр. ${pg}"></button><div class="tail between"><small>Страница ${pg} из ${d.pages}</small>${end?(after?`<button class="alt" data-a="related" data-id="${after.id}">Лекция ${after.number} ${icon('right')}</button>`:'<button class="alt" data-a="goto" data-id="1">В начало</button>'):`<button class="alt" data-a="next">Дальше ${icon('right')}</button>`}</div>`
+ if(d.chapters)return chapter()+studyTail();
+ return `<button class="paper ${zoom>100?'large':''} ${s.night?'night':''}" style="width:${zoom}%" data-a="zoom" title="Изменить масштаб"><img draggable="false" src="${d.localImage||'pages/'+d.id+'-'+pg+'.webp'}" alt="${esc(d.title)}, стр. ${pg}"></button>${studyTail()}`
 }
 function reader(animate=true){
  stopDemo();
  const r=$('reader');
+ if(!d&&g==='tests'){r.innerHTML=tab==='mixed'&&quizRun?mixedFrame():dashboard();return}
  if(!d){r.innerHTML=`<div class="empty">${icon('book',42)}Выбери материал в списке</div>`;return}
  if(!d.summary&&tab==='summary')tab='pdf';
  const done=isDone(d);
- const tabs=[['pdf',d.pages?'Конспект':'Файл','book'],...(d.summary?[['summary','Кратко','bulb']]:[]),['notes','Заметки','note']];
+ const tabs=[['pdf',d.pages?'Конспект':'Файл','book'],...(d.summary?[['summary','Кратко','bulb']]:[]),...(questions[d.id]?[['test','Тест','bolt']]:[]),['notes','Заметки','note']];
  r.innerHTML=`<div class="head">
  <div class="pair crumb">${ic('back','left','Назад к списку','back')}${icon(groups[d.g][1],17)}<span>${key(d)}</span></div>
  <div class="pair">${d.editable?'<a class="editable" title="Скачать файл с устройства" href="'+d.editable.url+'" download="'+d.id+'.'+d.editable.ext+'">'+d.editable.ext.toUpperCase()+'</a>':''}${star(d)}${download()}${ic('focus',mode?'collapse':'expand',mode?'Вернуть список':'Режим чтения','expand')}</div></div>
  <div class="title between"><h2 class="${animate?'enter':''}">${esc(d.title)}</h2><button data-a="done" class="complete ${done?'on':''}" aria-pressed="${done}" title="${done?'Снять отметку':'Отметить как пройденное'}">${icon(done?'done':'check',16)}<span>${done?'Пройдено':'Отметить'}</span></button></div>
  <div class="tabs">${tabs.map(([t,title,n])=>`<button data-a="tab" data-id="${t}" class="tab ${tab===t?'active':''}">${icon(n,16)}${title}${t==='notes'&&s.notes[d.id]?.trim()?'<sup></sup>':''}</button>`).join('')}</div>
+ ${returning&&quizRun&&tab!=='test'?qButton('resumeQ',icon('left',16)+'Вернуться к тесту','','returnQuiz'):''}
  ${tab==='pdf'&&d.pages?pdf():''}
- <div class="scroll ${animate?'enter':''}" id="scroll">${tab==='summary'?summary():tab==='notes'?`<div class="reading"><b>Мои заметки</b><textarea aria-label="Мои заметки" id="memo" placeholder="Что важно запомнить?">${esc(s.notes[d.id]||'')}</textarea><small id="status">${noSave?'Хранилище браузера недоступно':'Сохраняются только в этом браузере'}</small></div>`:d.pages?paper():fileView()}</div>`;
+ <div class="scroll ${animate?'enter':''}" id="scroll">${tab==='test'?quizUI():tab==='summary'?summary():tab==='notes'?`<div class="reading"><b>Мои заметки</b><textarea aria-label="Мои заметки" id="memo" placeholder="Что важно запомнить?">${esc(s.notes[d.id]||'')}</textarea><small id="status">${noSave?'Хранилище браузера недоступно':'Сохраняются только в этом браузере'}</small></div>`:d.pages?paper():fileView()}</div>`;
  document.title=d.title+' — '+docTitle;
  if($('memo'))$('memo').oninput=()=>{
   s.notes[d.id]=$('memo').value;save();nav();
@@ -170,6 +181,7 @@ function reader(animate=true){
  };
  if($('pageNo')){$('pageNo').onchange=()=>turn(+$('pageNo').value);$('pageNo').onfocus=e=>e.target.select()}
  if($('stage'))drawStep(0);
+ if(tab==='pdf'&&d.chapters)typeset();
  const img=r.querySelector('.paper img');
  if(img)img.onerror=()=>{$('scroll').innerHTML=`<div class="empty">Страница не загрузилась.<a class="alt" href="${d.path}" target="_blank" rel="noopener">Открыть PDF</a></div>`};
 }
@@ -187,20 +199,26 @@ function rescale(z){
  if(img&&!img.complete)img.addEventListener('load',reposition);else reposition()
 }
 function category(id,f='any'){
+ if(groups[id]?.[2])$('links').scrollTop=0;
  document.body.classList.remove('menu','readingNow','focus');mode=false;
+ returning=false;
+ if(groups[id]?.[2])semesterView=firstGroups.includes(id)?1:2;
  g=id;filter=f;query='';$('q').value='';
  d=items(g).find(x=>filter==='any'||isDone(x)===(filter==='done'));
  pg=d?s.pages[d.id]||1:1;zoom=100;tab=g==='notes'?'notes':'pdf';
  nav();drawList(true);$('files').scrollTop=0;reader();updateURL();
 }
 function updateURL(){
- const loc=location.href.split('#')[0]+(d&&(!mobile.matches||document.body.classList.contains('readingNow'))?'#'+d.id+'-'+pg:'');
+ let hash=g==='tests'?'tests':'';
+ if(d&&(!mobile.matches||document.body.classList.contains('readingNow')))hash=d.id+'-'+(tab==='test'?'test':pg);
+ const loc=location.href.split('#')[0]+(hash?'#'+hash:'');
  try{history.replaceState({read:document.body.classList.contains('readingNow')},'',loc)}catch{}
 }
 function select(id,page,view='pdf'){
  if(!valid(id))return;
  const was=document.body.classList.contains('readingNow');
- d=byId[id];tab=view;zoom=100;pg=page||s.pages[id]||1;
+ returning=view==='source';
+ d=byId[id];tab=returning?'pdf':view;zoom=100;pg=page||s.pages[id]||1;semesterView=semester(d);
  document.body.classList.add('readingNow');
  if(!was&&mobile.matches)try{history.pushState({read:true},'','#'+id+'-'+pg)}catch{}
  track();nav();drawList();scrollActive();reader();updateURL();
@@ -211,6 +229,7 @@ function related(id){
  select(id)
 }
 function back(){
+ if(g==='tests'){openTests(true);return}
  if(demoTimer)drawStep(step);
  document.body.classList.remove('readingNow');updateURL();scrollActive()
 }
@@ -220,7 +239,7 @@ function dialog(title,body){
  $('pop').showModal();$('pop').scrollTop=0
 }
 function help(){
- dialog('Как пользоваться',`<p>Поиск работает сразу по всем предметам, включая текст распознанных страниц, разборы и твои заметки. В сканах доступны названия и описания.</p><p>Во вкладке «Кратко» — тезисы, дополнительные материалы и вопросы к лекциям. Нажми на страницу для увеличения. На телефоне листай свайпом.</p>${[['Поиск','Ctrl K'],['Перелистнуть страницу','←  →'],['Режим чтения','F'],['В избранное','S'],['Назад','Esc']].map(([a,b])=>`<div class="keys between">${a}<kbd>${b}</kbd></div>`).join('')}<p>Прогресс, избранное и заметки хранятся в этом браузере. Очистка данных сайта удалит их.</p>`)
+ dialog('Как пользоваться',`<p>Поиск работает сразу по всем предметам, включая текст распознанных страниц, разборы и твои заметки. В сканах доступны названия и описания.</p><p>Кнопки над списком переключают семестр. Во вкладке «Тест» выбери ответ мышью или клавишами 1–4. «Тесты» открывают тренировку по выбранным предметам и повторение ошибок. Ответы хранятся в этом браузере.</p><p>Во вкладке «Кратко» — тезисы, дополнительные материалы и вопросы к лекциям. Нажми на страницу для увеличения. На телефоне листай свайпом.</p>${[['Поиск','Ctrl K'],['Перелистнуть страницу','←  →'],['Режим чтения','F'],['В избранное','S'],['Назад','Esc']].map(([a,b])=>`<div class="keys between">${a}<kbd>${b}</kbd></div>`).join('')}<p>Прогресс, избранное и заметки хранятся в этом браузере. Очистка данных сайта удалит их.</p>`)
 }
 function focus(){
  if(!d||mobile.matches)return;
@@ -234,10 +253,10 @@ function act(a,id,el){
   case 'step':drawStep(+id);break;
   case 'rewind':drawStep(step-1);break;
   case 'advance':drawStep(step+1);break;
-  case 'home':category('lect');break;
+  case 'home':category(semesterView===1?'a1':'lect');break;
   case 'category':category(id);break;
   case 'filter':category(g,id);break;
-  case 'studied':category('lect','done');break;
+  case 'studied':category(semesterView===1?'a1':'lect','done');break;
   case 'select':{const hit=results.find(t=>t.x.id===id);select(id,hit?.page,hit?.note||(!query&&g==='notes')?'notes':'pdf');break}
   case 'star':
    toggle(s.stars,id);nav();
@@ -245,8 +264,10 @@ function act(a,id,el){
    document.querySelectorAll('.star[data-id="'+id+'"]').forEach(b=>{b.outerHTML=star(byId[id])});
    document.querySelectorAll('.star.on[data-id="'+id+'"]').forEach(b=>b.classList.add('spark'));break;
   case 'done':toggle(s.done,d.id);track();nav();drawList();el.classList.toggle('on',isDone(d));el.setAttribute('aria-pressed',isDone(d));el.title=isDone(d)?'Снять отметку':'Отметить как пройденное';el.innerHTML=icon(isDone(d)?'done':'check',16)+'<span>'+(isDone(d)?'Пройдено':'Отметить')+'</span>';flash(isDone(d)?'Отмечено как пройденное':'Отметка снята');break;
-  case 'night':s.night=!s.night;save();el.classList.toggle('on',s.night);document.querySelector('.paper')?.classList.toggle('night',s.night);break;
-  case 'tab':tab=id;track();nav();reader();break;
+  case 'night':s.night=!s.night;save();el.classList.toggle('on',s.night);document.querySelector('.paper,.chapter')?.classList.toggle('night',s.night);break;
+  case 'tab':
+   if(id==='test'&&returning){showRun();break}
+   tab=id;track();nav();reader();updateURL();break;
   case 'toc':dialog('Содержание',toc());break;
   case 'goto':$('pop').close();turn(+id);break;
   case 'prev':turn(pg-1);break;
@@ -261,6 +282,7 @@ function act(a,id,el){
   case 'menu':document.body.classList.toggle('menu');break;
   case 'help':help();break;
   case 'back':back();break;
+  default:studyAction(a,id);
  }
 }
 document.addEventListener('click',e=>{
@@ -268,14 +290,15 @@ document.addEventListener('click',e=>{
  if(b)act(b.dataset.a,b.dataset.id,b);
  if(e.target===$('pop')){const box=$('pop').getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)$('pop').close()}
 });
-$('q').oninput=()=>{query=$('q').value.trim();nav();drawList();$('files').scrollTop=0};
+$('q').oninput=()=>{query=$('q').value.trim();nav();drawList();$('files').scrollTop=0;if(g==='tests'&&!d&&tab!=='mixed')reader(false)};
 document.addEventListener('keydown',e=>{
  if($('pop').open)return;
  if((e.ctrlKey||e.metaKey)&&e.code==='KeyK'){
   e.preventDefault();if(mode)focus();if(mobile.matches)back();$('q').focus();$('q').select();return
  }
+ if(e.target.matches('select'))return;
  if(e.target.matches('textarea,input')){
-  if(e.key==='Enter'&&e.target===$('q')&&results.length){e.preventDefault();$('q').blur();act('select',results[0].x.id)}
+  if(e.key==='Enter'&&e.target===$('q')&&results.length){e.preventDefault();$('q').blur();act(g==='tests'?'testDoc':'select',results[0].x.id)}
   else if(e.key==='Enter'&&e.target===$('pageNo'))e.target.blur();
   else if(e.key==='Escape')e.target.blur();
   return;
@@ -284,7 +307,12 @@ document.addEventListener('keydown',e=>{
   if(document.body.classList.contains('menu'))document.body.classList.remove('menu');
   else if(mode)focus();else if(mobile.matches)back();
  }
- if((mobile.matches&&!document.body.classList.contains('readingNow'))||!d||e.ctrlKey||e.metaKey||e.altKey)return;
+ if((mobile.matches&&!document.body.classList.contains('readingNow'))||e.ctrlKey||e.metaKey||e.altKey)return;
+ if((tab==='mixed'||tab==='test')&&quizRun&&!e.repeat&&quizRun.pos<quizRun.cards.length){
+  if(/^[1-4]$/.test(e.key))respond(quizRun.order[+e.key-1]);
+  if(e.key==='Enter'&&quizRun.answers[quizRun.pos]&&!e.target.closest('button,a'))studyAction('advanceQ');
+ }
+ if(!d)return;
  if(e.code==='KeyF')focus();
  if($('stage')&&e.key==='ArrowRight'&&step+1<demos[+d.id.slice(1)].steps.length)drawStep(step+1);
  if($('stage')&&e.key==='ArrowLeft'&&step)drawStep(step-1);
@@ -305,17 +333,18 @@ $('reader').addEventListener('touchend',e=>{
 function route(){
  if(demoTimer)drawStep(step);
  const [id,page]=location.hash.slice(1).split('-');
+ if(id==='tests'){openTests(true);return}
  if(valid(id)){
-  g=byId[id].g;query='';$('q').value='';filter='any';select(id,+page>0&&+page<=byId[id].pages&&Number.isInteger(+page)?+page:1)
+  g=byId[id].g;query='';$('q').value='';filter='any';select(id,+page>0&&+page<=byId[id].pages&&Number.isInteger(+page)?+page:1,page==='test'&&questions[id]?'test':'pdf')
  }else{document.body.classList.remove('readingNow');nav();drawList(true);reader();scrollActive()}
 }
 window.onpopstate=route;
 mobile.onchange=()=>{if(mobile.matches){mode=false;document.body.classList.remove('focus')}else document.body.classList.remove('menu')};
 document.querySelector('.search').insertAdjacentHTML('afterbegin',icon('search',19));
-document.querySelector('.help').innerHTML=icon('keyboard')+'Подсказки<kbd>?</kbd>';
+document.querySelector('[data-a="help"].help').innerHTML=icon('keyboard')+'Подсказки<kbd>?</kbd>';
 document.querySelector('#mobileTop [data-a="menu"]').innerHTML=icon('menu',22);
 document.querySelector('#mobileTop [data-a="help"]').innerHTML=icon('help',21);
-document.addEventListener('keydown',e=>{if(e.key==='?'&&!$('pop').open&&!e.target.matches('textarea,input'))help()});
+document.addEventListener('keydown',e=>{if(e.key==='?'&&!$('pop').open&&!e.target.matches('textarea,input,select'))help()});
 let demoTimer,step=0;
 function demoUI(){
  return `<section class="demo">
